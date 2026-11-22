@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../data/mock_data.dart';
 import '../widgets/outfit_card.dart';
-import 'outfit_result_screen.dart';
 
 class SavedOutfitsScreen extends StatelessWidget {
   const SavedOutfitsScreen({super.key});
@@ -14,7 +14,7 @@ class SavedOutfitsScreen extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final outfit = mockOutfits[index];
-        return OutfitCard(outfit: outfit, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OutfitResultScreen(outfit: outfit))));
+        return OutfitCard(outfit: outfit, onTap: () => context.push('/outfits/${outfit.id}'));
       },
     ),
   );

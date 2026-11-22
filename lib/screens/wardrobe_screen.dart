@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../data/mock_data.dart';
 import '../widgets/clothing_card.dart';
-import 'item_details_screen.dart';
-import 'item_form_screen.dart';
 
 class WardrobeScreen extends StatelessWidget {
   const WardrobeScreen({super.key});
@@ -12,7 +11,7 @@ class WardrobeScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Мой гардероб')),
     floatingActionButton: FloatingActionButton(
       tooltip: 'Добавить вещь',
-      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ItemFormScreen())),
+      onPressed: () => context.push('/wardrobe/new'),
       child: const Icon(Icons.add),
     ),
     body: ListView.separated(
@@ -33,7 +32,7 @@ class WardrobeScreen extends StatelessWidget {
           ]);
         }
         final item = mockClothes[index - 1];
-        return ClothingCard(item: item, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemDetailsScreen(item: item))));
+        return ClothingCard(item: item, onTap: () => context.push('/wardrobe/${item.id}'));
       },
     ),
   );

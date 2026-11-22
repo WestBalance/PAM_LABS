@@ -1,11 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../data/mock_data.dart';
 import '../widgets/detail_row.dart';
 import '../widgets/outfit_card.dart';
-import 'outfit_result_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _logout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Выйти из аккаунта?'),
+        content: const Text('Вы вернётесь на экран входа.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Нет'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Да, выйти'),
+          ),
+        ],
+      ),
+    );
+    // Закрытие диалога вне кнопок возвращает null; после await проверяем экран.
+    if (confirmed == true && context.mounted) {
+      context.go('/login');
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -29,13 +53,13 @@ class ProfileScreen extends StatelessWidget {
               DetailRow(label: 'Сохранённых образов', value: '${mockOutfits.length}'),
             ])),
             const SizedBox(height: 16),
-            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Выйти')),
+            OutlinedButton(onPressed: () => _logout(context), child: const Text('Выйти')),
             const SizedBox(height: 16),
             Text('Мои образы', style: Theme.of(context).textTheme.titleLarge),
           ]);
         }
         final outfit = mockOutfits[index - 1];
-        return OutfitCard(outfit: outfit, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OutfitResultScreen(outfit: outfit))));
+        return OutfitCard(outfit: outfit, onTap: () => context.push('/outfits/${outfit.id}'));
       },
     ),
   );
