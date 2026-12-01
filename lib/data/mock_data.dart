@@ -1,120 +1,42 @@
 class ClothingItem {
+  final int id;
   final String name;
   final String category;
   final String color;
   final String season;
   final String style;
-  const ClothingItem(
-    this.name,
-    this.category,
-    this.color,
-    this.season,
-    this.style,
-  );
+  const ClothingItem(this.id, this.name, this.category, this.color, this.season, this.style);
 }
 
 const mockClothes = [
-  ClothingItem(
-    'Льняная рубашка свободного кроя',
-    'Верх',
-    'Молочный',
-    'Лето',
-    'Повседневный',
-  ),
-  ClothingItem(
-    'Прямые джинсы с высокой посадкой',
-    'Низ',
-    'Индиго',
-    'Всесезонный',
-    'Повседневный',
-  ),
-  ClothingItem(
-    'Шерстяной жакет в мелкую клетку',
-    'Верхняя одежда',
-    'Серый',
-    'Осень',
-    'Деловой',
-  ),
-  ClothingItem(
-    'Кожаные лоферы на плоской подошве',
-    'Обувь',
-    'Коричневый',
-    'Весна / осень',
-    'Деловой',
-  ),
-  ClothingItem(
-    'Хлопковая футболка с круглым вырезом',
-    'Верх',
-    'Белый',
-    'Всесезонный',
-    'Повседневный',
-  ),
-  ClothingItem(
-    'Широкие брюки со стрелками',
-    'Низ',
-    'Бежевый',
-    'Весна / осень',
-    'Деловой',
-  ),
-  ClothingItem(
-    'Тренч с поясом и отложным воротником',
-    'Верхняя одежда',
-    'Песочный',
-    'Весна / осень',
-    'Классический',
-  ),
-  ClothingItem('Кеды из текстиля', 'Обувь', 'Белый', 'Лето', 'Повседневный'),
+  ClothingItem(1, 'Льняная рубашка свободного кроя', 'Верх', 'Молочный', 'Лето', 'Повседневный'),
+  ClothingItem(2, 'Прямые джинсы с высокой посадкой', 'Низ', 'Индиго', 'Всесезонный', 'Повседневный'),
+  ClothingItem(3, 'Шерстяной жакет в мелкую клетку', 'Верхняя одежда', 'Серый', 'Осень', 'Деловой'),
+  ClothingItem(4, 'Кожаные лоферы на плоской подошве', 'Обувь', 'Коричневый', 'Весна / осень', 'Деловой'),
+  ClothingItem(5, 'Хлопковая футболка с круглым вырезом', 'Верх', 'Белый', 'Всесезонный', 'Повседневный'),
+  ClothingItem(6, 'Широкие брюки со стрелками', 'Низ', 'Бежевый', 'Весна / осень', 'Деловой'),
+  ClothingItem(7, 'Тренч с поясом и отложным воротником', 'Верхняя одежда', 'Песочный', 'Весна / осень', 'Классический'),
+  ClothingItem(8, 'Кеды из текстиля', 'Обувь', 'Белый', 'Лето', 'Повседневный'),
 ];
 
 class Outfit {
+  final int id;
   final String name;
   final String occasion;
   final String season;
   final String weather;
   final List<ClothingItem> items;
-  const Outfit(this.name, this.occasion, this.season, this.weather, this.items);
+  const Outfit(this.id, this.name, this.occasion, this.season, this.weather, this.items);
 }
 
+// Фиксированные примеры, без алгоритма подбора и загрузки погоды.
 final mockOutfits = [
-  Outfit('Утро в городе', 'Прогулка', 'Лето', '+24 °C · ясно', [
-    mockClothes[0],
-    mockClothes[1],
-    mockClothes[7],
-  ]),
-  Outfit('Спокойный офисный день', 'Работа', 'Осень', '+16 °C · облачно', [
-    mockClothes[2],
-    mockClothes[5],
-    mockClothes[3],
-  ]),
-  Outfit('Кофе на террасе', 'Встреча с друзьями', 'Лето', '+22 °C · ясно', [
-    mockClothes[0],
-    mockClothes[5],
-    mockClothes[7],
-  ]),
-  Outfit('Выходные без спешки', 'Прогулка', 'Весна', '+19 °C · облачно', [
-    mockClothes[4],
-    mockClothes[1],
-    mockClothes[7],
-  ]),
-  Outfit('Вечерняя встреча в центре', 'Ужин', 'Осень', '+14 °C · облачно', [
-    mockClothes[2],
-    mockClothes[1],
-    mockClothes[3],
-  ]),
-  Outfit('Деловая встреча', 'Работа', 'Весна', '+17 °C · ясно', [
-    mockClothes[0],
-    mockClothes[5],
-    mockClothes[3],
-  ]),
-  Outfit('Прогулка по набережной', 'Прогулка', 'Осень', '+15 °C · ветер', [
-    mockClothes[6],
-    mockClothes[1],
-    mockClothes[3],
-  ]),
-  Outfit('Поездка на выходные', 'Путешествие', 'Весна', '+18 °C · облачно', [
-    mockClothes[6],
-    mockClothes[4],
-    mockClothes[1],
-    mockClothes[7],
-  ]),
+  Outfit(1, 'Утро в городе', 'Прогулка', 'Лето', '+24 °C · ясно', [mockClothes[0], mockClothes[1], mockClothes[7]]),
+  Outfit(2, 'Спокойный офисный день', 'Работа', 'Осень', '+16 °C · облачно', [mockClothes[2], mockClothes[5], mockClothes[3]]),
+  Outfit(3, 'Кофе на террасе', 'Встреча с друзьями', 'Лето', '+22 °C · ясно', [mockClothes[0], mockClothes[5], mockClothes[7]]),
+  Outfit(4, 'Выходные без спешки', 'Прогулка', 'Весна', '+19 °C · облачно', [mockClothes[4], mockClothes[1], mockClothes[7]]),
+  Outfit(5, 'Вечерняя встреча в центре', 'Ужин', 'Осень', '+14 °C · облачно', [mockClothes[2], mockClothes[1], mockClothes[3]]),
+  Outfit(6, 'Деловая встреча', 'Работа', 'Весна', '+17 °C · ясно', [mockClothes[0], mockClothes[5], mockClothes[3]]),
+  Outfit(7, 'Прогулка по набережной', 'Прогулка', 'Осень', '+15 °C · ветер', [mockClothes[6], mockClothes[1], mockClothes[3]]),
+  Outfit(8, 'Поездка на выходные', 'Путешествие', 'Весна', '+18 °C · облачно', [mockClothes[6], mockClothes[4], mockClothes[1], mockClothes[7]]),
 ];
