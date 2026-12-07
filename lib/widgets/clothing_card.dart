@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../data/mock_data.dart';
+import '../data/clothing_item.dart';
+import '../data/clothing_options.dart';
 
 class ClothingCard extends StatelessWidget {
   final ClothingItem item;
@@ -13,8 +14,9 @@ class ClothingCard extends StatelessWidget {
       child: ListTile(
         isThreeLine: true,
         leading: CircleAvatar(
-          backgroundColor: scheme.primaryContainer,
-          foregroundColor: scheme.onPrimaryContainer,
+          backgroundColor: Color(item.colorArgb ?? clothingColors[item.color] ?? scheme.primaryContainer.toARGB32()),
+          foregroundColor: ThemeData.estimateBrightnessForColor(Color(item.colorArgb ?? clothingColors[item.color] ?? scheme.primaryContainer.toARGB32())) == Brightness.dark
+              ? Colors.white : Colors.black,
           child: const Icon(Icons.checkroom_outlined),
         ),
         title: Text(item.name),
