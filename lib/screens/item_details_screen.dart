@@ -1,40 +1,68 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../data/mock_data.dart';
+import 'package:provider/provider.dart';
+import '../models/wardrobe_model.dart';
 import '../widgets/detail_row.dart';
+import '../widgets/data_view.dart';
+import '../widgets/collection_badges.dart';
+import '../widgets/confirm_delete.dart';
 
-class ItemDetailsScreen extends StatelessWidget {
+class ItemDetailsScreen extends StatefulWidget {
   final int id;
   const ItemDetailsScreen({super.key, required this.id});
+  @override
+  State<ItemDetailsScreen> createState() => _ItemDetailsScreenState();
+}
+
+class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
+  bool _deleting = false;
+
+  Future<void> _delete(String name) async {
+    if (!await confirmDelete(context, name) || !mounted) return;
+    setState(() => _deleting = true);
+    final error = await context.read<WardrobeModel>().remove(widget.id);
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(error ?? 'Вещь удалена')));
+    if (error == null) context.pop();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final item = mockClothes.where((entry) => entry.id == id).firstOrNull;
-    if (item == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Не найдено')),
-        body: const Center(child: Text('Объект с таким id не найден')));
-    }
+    final model = context.watch<WardrobeModel>();
+    final item = model.byId(widget.id);
     return Scaffold(
-      appBar: AppBar(title: const Text('Карточка вещи')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Card(child: Padding(padding: const EdgeInsets.all(40), child: Icon(Icons.checkroom, size: 112, color: Theme.of(context).colorScheme.primary))),
-          const SizedBox(height: 16),
-          Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 16),
-          Card(child: Column(children: [
-            DetailRow(label: 'Категория', value: item.category),
-            DetailRow(label: 'Цвет', value: item.color),
-            DetailRow(label: 'Сезон', value: item.season),
-            DetailRow(label: 'Стиль', value: item.style),
-          ])),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => context.push('/wardrobe/${item.id}/edit'),
-            icon: const Icon(Icons.edit_outlined), label: const Text('Редактировать'),
-          ),
-        ]),
+      appBar: AppBar(title: const Text('Карточка вещи'),
+        actions: const [CollectionBadges()]),
+      body: DataView(
+        isLoading: model.isLoading, error: model.error,
+        onRetry: () => context.read<WardrobeModel>().load(),
+        builder: (_) => item == null
+          ? const Center(child: Text('Вещь не существует'))
+          : ListView(padding: const EdgeInsets.all(16), children: [
+              Card(child: Padding(padding: const EdgeInsets.all(32),
+                child: Icon(Icons.checkroom, size: 96,
+                  color: Theme.of(context).colorScheme.primary))),
+              const SizedBox(height: 16),
+              Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
+              Card(child: Column(children: [
+                DetailRow(label: 'Категория', value: item.category),
+                DetailRow(label: 'Цвет', value: item.color),
+                DetailRow(label: 'Сезон', value: item.season),
+                DetailRow(label: 'Стиль', value: item.style),
+                DetailRow(label: 'Температура',
+                  value: '${item.minTemperature}…${item.maxTemperature} °C'),
+              ])),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _deleting ? null : () => context.push('/wardrobe/${item.id}/edit'),
+                icon: const Icon(Icons.edit_outlined), label: const Text('Редактировать')),
+              OutlinedButton.icon(
+                onPressed: _deleting ? null : () => _delete(item.name),
+                icon: const Icon(Icons.delete_outline),
+                label: Text(_deleting ? 'Удаление…' : 'Удалить вещь')),
+            ]),
       ),
     );
   }

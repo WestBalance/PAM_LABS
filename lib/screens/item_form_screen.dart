@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import '../data/mock_data.dart';
+import 'package:provider/provider.dart';
+import '../data/clothing_item.dart';
+import '../data/clothing_options.dart';
+import '../models/wardrobe_model.dart';
+import '../widgets/color_picker_field.dart';
+import '../widgets/data_view.dart';
 
 class ItemFormScreen extends StatefulWidget {
   final int? id;
   const ItemFormScreen({super.key, this.id});
-
   @override
   State<ItemFormScreen> createState() => _ItemFormScreenState();
 }
@@ -14,132 +18,147 @@ class ItemFormScreen extends StatefulWidget {
 class _ItemFormScreenState extends State<ItemFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
-  ClothingItem? _item;
+  final _minCtrl = TextEditingController();
+  final _maxCtrl = TextEditingController();
   String? _category;
-  String? _color;
+  int? _colorArgb;
   String? _season;
   String? _style;
+  bool _initialized = false;
+  bool _saving = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _item = mockClothes.where((item) => item.id == widget.id).firstOrNull;
-    _nameCtrl.text = _item?.name ?? '';
-    _category = _item?.category;
-    _color = _item?.color;
-    _season = _item?.season;
-    _style = _item?.style;
+  void _initialize(WardrobeModel model) {
+    // Инициализируем только один раз после загрузки, включая прямой deep-link.
+    // Повторные уведомления модели не должны стирать уже введённые поля.
+    if (_initialized || model.isLoading || model.error != null) return;
+    final item = widget.id == null ? null : model.byId(widget.id!);
+    if (widget.id != null && item == null) return;
+    _initialized = true;
+    _nameCtrl.text = item?.name ?? '';
+    _category = item?.category;
+    _colorArgb = item == null ? null : item.colorArgb ?? clothingColors[item.color];
+    _season = item?.season;
+    _style = item?.style;
+    _minCtrl.text = item?.minTemperature.toString() ?? '';
+    _maxCtrl.text = item?.maxTemperature.toString() ?? '';
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _minCtrl.dispose();
+    _maxCtrl.dispose();
     super.dispose();
   }
 
-  String? _requiredChoice(String? value) =>
-      value == null || value.isEmpty ? 'Выберите значение' : null;
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    // Контракт L3: подтверждаем ввод, но общий mock-список не меняем.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Сохранено: ${_nameCtrl.text.trim()} (демонстрация)')),
-    );
-    context.pop();
+  String? _requiredChoice(String? value) => value == null ? 'Выберите значение' : null;
+  double? _number(String value) => double.tryParse(value.trim().replaceAll(',', '.'));
+  String? _temperatureValidator(String? value) {
+    final number = _number(value ?? '');
+    if (number == null || !number.isFinite) return 'Введите температуру числом';
+    if (number < -30 || number > 45) return 'Допустимо от −30 до +45 °C';
+    return null;
   }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final colorName = clothingColors.entries
+        .where((entry) => entry.value == _colorArgb).firstOrNull?.key
+        ?? '#${_colorArgb!.toRadixString(16).substring(2).toUpperCase()}';
+    final draft = ClothingItem(widget.id ?? 0, _nameCtrl.text.trim(), _category!,
+      colorName, _season!, _style!, minTemperature: _number(_minCtrl.text)!,
+      maxTemperature: _number(_maxCtrl.text)!, colorArgb: _colorArgb);
+    setState(() => _saving = true);
+    final model = context.read<WardrobeModel>();
+    final error = widget.id == null ? await model.add(draft) : await model.update(draft);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(error ?? 'Сохранено: ${draft.name}')));
+    if (error == null) context.pop();
+    // При Err остаёмся на форме: введённые данные не теряются.
+  }
+
+  Widget _choice(String label, String? value, List<String> options,
+      ValueChanged<String?> onChanged) => DropdownButtonFormField<String>(
+    initialValue: value, isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [for (final option in options)
+      DropdownMenuItem(value: option, child: Text(option))],
+    onChanged: onChanged, validator: _requiredChoice,
+  );
 
   @override
   Widget build(BuildContext context) {
-    if (widget.id != null && _item == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Вещь не найдена')),
-        body: const Center(child: Text('Проверьте id вещи в адресе')),
-      );
-    }
+    final model = context.watch<WardrobeModel>();
+    _initialize(model);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.id == null
-          ? 'Добавление вещи' : 'Редактирование вещи')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Card(child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(children: [
-                Icon(Icons.add_photo_alternate_outlined, size: 64,
+      appBar: AppBar(title: Text(widget.id == null ? 'Добавление вещи' : 'Редактирование вещи')),
+      body: DataView(
+        isLoading: model.isLoading, error: model.error,
+        onRetry: () => context.read<WardrobeModel>().load(),
+        builder: (_) => widget.id != null && model.byId(widget.id!) == null
+          ? const Center(child: Text('Вещь не существует'))
+          : AbsorbPointer(absorbing: _saving, child: Form(
+              key: _formKey,
+              child: ListView(padding: const EdgeInsets.all(16), children: [
+                Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+                  Icon(Icons.add_photo_alternate_outlined, size: 48,
                     color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Загрузка фото пока недоступна')),
+                  TextButton(
+                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Загрузка фото пока недоступна'))),
+                    child: const Text('Добавить фото'),
                   ),
-                  child: const Text('Добавить фото'),
+                ]))),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _nameCtrl, textInputAction: TextInputAction.next,
+                  inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                  decoration: const InputDecoration(labelText: 'Название', border: OutlineInputBorder()),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return 'Введите название вещи';
+                    if (value.trim().length < 2) return 'Название должно содержать минимум 2 символа';
+                    return null;
+                  },
                 ),
+                const SizedBox(height: 16),
+                _choice('Категория', _category, clothingCategories, (value) => _category = value),
+                const SizedBox(height: 16),
+                ColorPickerField(initialColor: _colorArgb, onChanged: (value) => _colorArgb = value),
+                const SizedBox(height: 16),
+                _choice('Сезон', _season, clothingSeasons, (value) => _season = value),
+                const SizedBox(height: 16),
+                _choice('Стиль', _style, clothingStyles, (value) => _style = value),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _minCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))],
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Минимальная температура, °C'),
+                  validator: _temperatureValidator,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _maxCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\-]'))],
+                  textInputAction: TextInputAction.done,
+                  decoration: const InputDecoration(labelText: 'Максимальная температура, °C'),
+                  validator: (value) {
+                    final error = _temperatureValidator(value);
+                    if (error != null) return error;
+                    final min = _number(_minCtrl.text);
+                    if (min != null && _number(value!)! < min) return 'Максимум не может быть меньше минимума';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 24),
+                FilledButton(onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Сохранение…' : 'Сохранить')),
               ]),
             )),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _nameCtrl,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.done,
-              inputFormatters: [LengthLimitingTextInputFormatter(80)],
-              decoration: const InputDecoration(
-                labelText: 'Название', hintText: 'Например, льняная рубашка',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                final name = value?.trim() ?? '';
-                if (name.isEmpty) return 'Введите название вещи';
-                if (name.length < 2) return 'Название должно содержать минимум 2 символа';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Категория'),
-              items: [for (final value in ['Верх', 'Низ', 'Верхняя одежда', 'Обувь', 'Аксессуары'])
-                DropdownMenuItem(value: value, child: Text(value))],
-              onChanged: (value) => _category = value,
-              validator: _requiredChoice,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _color,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Цвет'),
-              items: [for (final value in ['Молочный', 'Индиго', 'Серый', 'Коричневый', 'Белый', 'Бежевый', 'Песочный', 'Чёрный'])
-                DropdownMenuItem(value: value, child: Text(value))],
-              onChanged: (value) => _color = value,
-              validator: _requiredChoice,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _season,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Сезон'),
-              items: [for (final value in ['Лето', 'Осень', 'Зима', 'Весна', 'Весна / осень', 'Всесезонный'])
-                DropdownMenuItem(value: value, child: Text(value))],
-              onChanged: (value) => _season = value,
-              validator: _requiredChoice,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _style,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Стиль'),
-              items: [for (final value in ['Повседневный', 'Деловой', 'Классический', 'Спортивный'])
-                DropdownMenuItem(value: value, child: Text(value))],
-              onChanged: (value) => _style = value,
-              validator: _requiredChoice,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _save, child: const Text('Сохранить')),
-          ],
-        ),
       ),
     );
   }
