@@ -47,10 +47,16 @@ class _OutfitResultScreenState extends State<OutfitResultScreen> {
     final wardrobe = context.watch<WardrobeModel>();
     final outfit = widget.id == 0 ? model.current : model.byId(widget.id);
     final items = outfit?.resolveItems(wardrobe.items) ?? [];
+    final needsItems = outfit != null && outfit.items.any((item) => wardrobe.needsItem(item.id));
+    if (needsItems && !wardrobe.isLoading && wardrobe.error == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<WardrobeModel>().ensureItems(outfit!.items.map((item) => item.id));
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Состав образа'), actions: const [CollectionBadges()]),
       body: DataView(
-        isLoading: model.isLoading || wardrobe.isLoading,
+        isLoading: model.isLoading || wardrobe.isLoading || (needsItems && wardrobe.error == null),
         error: model.error ?? wardrobe.error,
         onRetry: () {
           context.read<OutfitsModel>().load();

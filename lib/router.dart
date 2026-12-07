@@ -11,8 +11,10 @@ import 'screens/profile_screen.dart';
 import 'widgets/app_shell.dart';
 
 // Router создаётся один раз. После изменения карты нужен hot restart.
-final router = GoRouter(
-  initialLocation: '/login',
+late final GoRouter router;
+
+GoRouter createRouter(String initialLocation) => GoRouter(
+  initialLocation: initialLocation,
   errorBuilder: (context, state) => Scaffold(
     appBar: AppBar(title: const Text('Страница не найдена')),
     body: Center(

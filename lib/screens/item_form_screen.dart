@@ -3,6 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../data/clothing_item.dart';
+import '../data/file_api.dart';
+import '../data/result.dart';
+import '../widgets/clothing_photo.dart';
+import 'package:image_picker/image_picker.dart';
 import '../data/clothing_options.dart';
 import '../models/wardrobe_model.dart';
 import '../widgets/color_picker_field.dart';
@@ -26,6 +30,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   String? _style;
   bool _initialized = false;
   bool _saving = false;
+  bool _uploading = false;
+  String? _imageUrl;
 
   void _initialize(WardrobeModel model) {
     // Инициализируем только один раз после загрузки, включая прямой deep-link.
@@ -35,6 +41,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     if (widget.id != null && item == null) return;
     _initialized = true;
     _nameCtrl.text = item?.name ?? '';
+    _imageUrl = item?.imageUrl;
     _category = item?.category;
     _colorArgb = item == null ? null : item.colorArgb ?? clothingColors[item.color];
     _season = item?.season;
@@ -61,13 +68,13 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || _uploading || !_formKey.currentState!.validate()) return;
     final colorName = clothingColors.entries
         .where((entry) => entry.value == _colorArgb).firstOrNull?.key
         ?? '#${_colorArgb!.toRadixString(16).substring(2).toUpperCase()}';
     final draft = ClothingItem(widget.id ?? 0, _nameCtrl.text.trim(), _category!,
       colorName, _season!, _style!, minTemperature: _number(_minCtrl.text)!,
-      maxTemperature: _number(_maxCtrl.text)!, colorArgb: _colorArgb);
+      maxTemperature: _number(_maxCtrl.text)!, colorArgb: _colorArgb, imageUrl: _imageUrl);
     setState(() => _saving = true);
     final model = context.read<WardrobeModel>();
     final error = widget.id == null ? await model.add(draft) : await model.update(draft);
@@ -77,6 +84,28 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       content: Text(error ?? 'Сохранено: ${draft.name}')));
     if (error == null) context.pop();
     // При Err остаёмся на форме: введённые данные не теряются.
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_uploading || _saving) return;
+    setState(() => _uploading = true);
+    try {
+      final photo = await ImagePicker().pickImage(source: ImageSource.gallery,
+        maxWidth: 2048, maxHeight: 2048, imageQuality: 85);
+      if (photo == null || !mounted) return;
+      final result = await context.read<FileApi>().upload(photo.path);
+      if (!mounted) return;
+      switch (result) {
+        case Ok(:final value): setState(() => _imageUrl = value);
+        case Err(:final msg):
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } on PlatformException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть галерею')));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   Widget _choice(String label, String? value, List<String> options,
@@ -92,10 +121,16 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   Widget build(BuildContext context) {
     final model = context.watch<WardrobeModel>();
     _initialize(model);
+    final needsItems = widget.id != null && model.needsItem(widget.id!);
+    if (needsItems && !model.isLoading && model.error == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<WardrobeModel>().ensureItems([widget.id!]);
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.id == null ? 'Добавление вещи' : 'Редактирование вещи')),
       body: DataView(
-        isLoading: model.isLoading, error: model.error,
+        isLoading: model.isLoading || (needsItems && model.error == null), error: model.error,
         onRetry: () => context.read<WardrobeModel>().load(),
         builder: (_) => widget.id != null && model.byId(widget.id!) == null
           ? const Center(child: Text('Вещь не существует'))
@@ -103,13 +138,15 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               key: _formKey,
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
-                  Icon(Icons.add_photo_alternate_outlined, size: 48,
-                    color: Theme.of(context).colorScheme.primary),
-                  TextButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Загрузка фото пока недоступна'))),
-                    child: const Text('Добавить фото'),
+                  ClothingPhoto(imageUrl: _imageUrl, size: 96),
+                  TextButton.icon(
+                    onPressed: _uploading || _saving ? null : _pickPhoto,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(_uploading ? 'Загрузка…' : 'Выбрать фото'),
                   ),
+                  if (_imageUrl != null)
+                    TextButton(onPressed: _uploading || _saving ? null
+                      : () => setState(() => _imageUrl = null), child: const Text('Убрать фото')),
                 ]))),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -155,7 +192,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-                FilledButton(onPressed: _saving ? null : _save,
+                FilledButton(onPressed: _saving || _uploading ? null : _save,
                   child: Text(_saving ? 'Сохранение…' : 'Сохранить')),
               ]),
             )),

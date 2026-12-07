@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../data/auth_api.dart';
+import '../data/result.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _registerEmailCtrl = TextEditingController();
   final _registerPasswordCtrl = TextEditingController();
   bool _registration = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -41,13 +45,23 @@ class _LoginScreenState extends State<LoginScreen> {
     value == null || value.trim().length < 6
       ? 'Пароль должен содержать минимум 6 символов' : null;
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     final key = _registration ? _registerKey : _loginKey;
     if (!key.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Данные проверены. Вход выполнен локально.')),
-    );
-    context.go('/wardrobe');
+    setState(() => _busy = true);
+    final auth = context.read<AuthApi>();
+    final result = _registration
+      ? await auth.register(_registerEmailCtrl.text.trim(), _registerPasswordCtrl.text,
+          _nameCtrl.text.trim())
+      : await auth.login(_emailCtrl.text.trim(), _passwordCtrl.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (result) {
+      case Ok(): context.go('/wardrobe');
+      case Err(:final msg):
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
   }
 
   @override
@@ -72,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ButtonSegment(value: true, label: Text('Регистрация')),
               ],
               selected: {_registration},
-              onSelectionChanged: (value) => setState(() => _registration = value.single),
+              onSelectionChanged: _busy ? null : (value) => setState(() => _registration = value.single),
             ),
             const SizedBox(height: 24),
             Form(
@@ -108,8 +122,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   validator: _passwordValidator,
                 ),
                 const SizedBox(height: 24),
-                FilledButton(onPressed: _submit,
-                  child: Text(_registration ? 'Зарегистрироваться' : 'Войти')),
+                FilledButton(onPressed: _busy ? null : _submit,
+                  child: Text(_busy ? 'Подождите…' : _registration ? 'Зарегистрироваться' : 'Войти')),
               ]),
             ),
           ]),

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../models/wardrobe_model.dart';
 import '../widgets/detail_row.dart';
+import '../widgets/clothing_photo.dart';
 import '../widgets/data_view.dart';
 import '../widgets/collection_badges.dart';
 import '../widgets/confirm_delete.dart';
@@ -32,18 +33,23 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Widget build(BuildContext context) {
     final model = context.watch<WardrobeModel>();
     final item = model.byId(widget.id);
+    final needsItems = model.needsItem(widget.id);
+    if (needsItems && !model.isLoading && model.error == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<WardrobeModel>().ensureItems([widget.id]);
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Карточка вещи'),
         actions: const [CollectionBadges()]),
       body: DataView(
-        isLoading: model.isLoading, error: model.error,
+        isLoading: model.isLoading || (needsItems && model.error == null), error: model.error,
         onRetry: () => context.read<WardrobeModel>().load(),
         builder: (_) => item == null
           ? const Center(child: Text('Вещь не существует'))
           : ListView(padding: const EdgeInsets.all(16), children: [
               Card(child: Padding(padding: const EdgeInsets.all(32),
-                child: Icon(Icons.checkroom, size: 96,
-                  color: Theme.of(context).colorScheme.primary))),
+                child: ClothingPhoto(imageUrl: item.imageUrl, size: 192))),
               const SizedBox(height: 16),
               Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
               Card(child: Column(children: [

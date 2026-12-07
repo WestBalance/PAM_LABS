@@ -22,4 +22,17 @@ class Outfit {
       for (final actual in wardrobe)
         if (saved.id == actual.id) actual,
   ];
+
+  factory Outfit.fromJson(Map<String, dynamic> json) => Outfit(
+    json['id'] as int, json['name'] as String, json['occasion'] as String,
+    json['season'] as String, json['weather'] as String,
+    (json['items'] as List).map((item) => ClothingItem.fromJson(
+      item as Map<String, dynamic>)).toList(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'name': name, 'occasion': occasion, 'season': season, 'weather': weather,
+    // Связь передаём идентификаторами, а не копиями характеристик вещей.
+    'itemIds': items.map((item) => item.id).toList(),
+  };
 }

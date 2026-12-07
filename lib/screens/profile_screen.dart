@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import '../data/mock_style_repository.dart';
+import '../data/auth_api.dart';
 import '../models/profile_model.dart';
 import '../models/wardrobe_model.dart';
 import '../models/outfits_model.dart';
@@ -16,13 +16,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _simulateError = false;
-  @override
-  void initState() {
-    super.initState();
-    _simulateError = context.read<MockNetwork>().simulateError;
-  }
-
   void _reload() {
     context.read<ProfileModel>().load();
     context.read<WardrobeModel>().load();
@@ -43,7 +36,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-    if (confirmed == true && mounted) context.go('/login');
+    if (confirmed != true || !mounted) return;
+    await context.read<AuthApi>().logout();
+    if (mounted) context.go('/login');
   }
 
   @override
@@ -56,19 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(title: const Text('Профиль'), actions: [
         IconButton(tooltip: 'Обновить данные', onPressed: _reload, icon: const Icon(Icons.refresh)),
       ]),
-      body: Column(children: [
-        // Единственное исключение: UI знает о mock только ради демонстрации сбоя.
-        // Переключатель доступен даже тогда, когда данные профиля не загрузились.
-        SwitchListTile(
-          title: const Text('Симулировать сбой сети'),
-          subtitle: const Text('После переключения нажмите «Обновить» или отправьте форму'),
-          value: _simulateError,
-          onChanged: (value) {
-            setState(() => _simulateError = value);
-            context.read<MockNetwork>().simulateError = value;
-          },
-        ),
-        Expanded(child: DataView(
+      body: DataView(
           isLoading: model.isLoading || wardrobe.isLoading || outfits.isLoading,
           error: model.error ?? wardrobe.error ?? outfits.error,
           onRetry: _reload,
@@ -91,8 +74,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: Theme.of(context).textTheme.headlineSmall),
                       Card(child: Column(children: [
                         DetailRow(label: 'E-mail', value: profile.email),
-                        DetailRow(label: 'Город', value: profile.city),
-                        DetailRow(label: 'Любимый стиль', value: profile.style),
+                        DetailRow(label: 'Город', value: profile.city.isEmpty ? 'Не указан' : profile.city),
+                        DetailRow(label: 'Любимый стиль', value: profile.style.isEmpty ? 'Не указан' : profile.style),
                         DetailRow(label: 'Вещей в гардеробе', value: '${wardrobe.count}'),
                         DetailRow(label: 'Сохранённых образов', value: '${outfits.count}'),
                       ])),
@@ -106,8 +89,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => context.push('/outfits/${outfit.id}'));
                 },
               ),
-        )),
-      ]),
+      ),
     );
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../data/clothing_options.dart';
+import '../data/result.dart';
+import '../data/clothing_item.dart';
 import '../models/wardrobe_model.dart';
 import '../models/outfits_model.dart';
 import '../widgets/collection_badges.dart';
@@ -20,6 +22,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
   String? _occasion;
   String? _season;
   bool _useWeather = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -27,13 +30,23 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    final season = _season!;
+    final occasion = _occasion!;
+    final temperature = _useWeather
+      ? double.parse(_temperatureCtrl.text.trim().replaceAll(',', '.')) : null;
+    setState(() => _busy = true);
+    final all = await context.read<WardrobeModel>().readAll();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (all case Err(:final msg)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      return;
+    }
     final error = context.read<OutfitsModel>().generate(
-      context.read<WardrobeModel>().items,
-      season: _season!, occasion: _occasion!,
-      temperature: _useWeather
-        ? double.parse(_temperatureCtrl.text.trim().replaceAll(',', '.')) : null,
+      (all as Ok<List<ClothingItem>>).value,
+      season: season, occasion: occasion, temperature: temperature,
     );
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
@@ -98,8 +111,8 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
               },
             ),
             const SizedBox(height: 24),
-            FilledButton.icon(onPressed: _submit,
-              icon: const Icon(Icons.auto_awesome), label: const Text('Подобрать образ')),
+            FilledButton.icon(onPressed: _busy ? null : _submit,
+              icon: const Icon(Icons.auto_awesome), label: Text(_busy ? 'Загрузка гардероба…' : 'Подобрать образ')),
             if (outfits.current != null) ...[
               const SizedBox(height: 16),
               Card(child: ListTile(

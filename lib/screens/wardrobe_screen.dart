@@ -15,15 +15,19 @@ class WardrobeScreen extends StatefulWidget {
 }
 
 class _WardrobeScreenState extends State<WardrobeScreen> {
-  String _query = '';
+  final _searchCtrl = TextEditingController();
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
   String? _category;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<WardrobeModel>();
-    final visible = model.items.where((item) =>
-      (_category == null || item.category == _category) &&
-      item.name.toLowerCase().contains(_query.toLowerCase())).toList();
+    final visible = model.visibleItems.where((item) =>
+      _category == null || item.category == _category).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Мой гардероб'), actions: [
         IconButton(tooltip: 'Обновить',
@@ -41,13 +45,15 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         onRetry: () => context.read<WardrobeModel>().load(),
         builder: (_) => ListView.separated(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-          itemCount: visible.length + 1,
+          itemCount: visible.length + 1 + (model.hasMore || model.moreError != null ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             if (index == 0) {
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 TextField(
-                  onChanged: (value) => setState(() => _query = value),
+                  controller: _searchCtrl,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (value) => context.read<WardrobeModel>().load(search: value.trim()),
                   decoration: const InputDecoration(labelText: 'Поиск вещей',
                     prefixIcon: Icon(Icons.search), border: OutlineInputBorder()),
                 ),
@@ -63,6 +69,20 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                 Text(visible.isEmpty ? 'Вещей пока нет. Добавьте вещь или измените фильтр.'
                     : 'Найдено: ${visible.length}'),
               ]);
+            }
+            if (index == visible.length + 1) {
+              if (model.moreError != null) {
+                return Column(children: [
+                  Text(model.moreError!),
+                  TextButton(onPressed: () => context.read<WardrobeModel>().retryMore(),
+                    child: const Text('Повторить загрузку')),
+                ]);
+              }
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) context.read<WardrobeModel>().loadMore();
+              });
+              return const Padding(padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()));
             }
             final item = visible[index - 1];
             return Dismissible(
