@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'data/api_client.dart';
 import 'data/auth_api.dart';
 import 'data/file_api.dart';
+import 'data/cache_store.dart';
+import 'data/cached_repositories.dart';
+import 'data/connection_status.dart';
 import 'data/token_store.dart';
 import 'data/http_clothing_repository.dart';
 import 'data/http_outfit_repository.dart';
@@ -21,14 +24,22 @@ Future<void> main() async {
   final loggedIn = await tokens.read() != null;
   router = createRouter(loggedIn ? '/wardrobe' : '/login');
   final sessionVersion = ValueNotifier<int>(0);
+  final connection = ConnectionStatus();
+  final cache = CacheStore(tokens, apiBase);
   final api = ApiClient(apiBase, tokens, onUnauthorized: () {
     router.go('/login');
+    connection.online();
     sessionVersion.value++;
   });
-  final auth = AuthApi(api, onSessionChanged: () => sessionVersion.value++);
+  final auth = AuthApi(api, onSessionChanged: () {
+    connection.online();
+    sessionVersion.value++;
+  });
   runApp(MultiProvider(
     providers: [
       Provider<ApiClient>.value(value: api),
+      Provider<CacheStore>.value(value: cache),
+      ChangeNotifierProvider<ConnectionStatus>.value(value: connection),
       Provider<AuthApi>.value(value: auth),
       Provider<FileApi>(create: (_) => FileApi(api)),
     ],
@@ -39,9 +50,9 @@ Future<void> main() async {
       builder: (_, version, _) => MultiProvider(
         key: ValueKey(version),
         providers: [
-          ChangeNotifierProvider(create: (_) => WardrobeModel(HttpClothingRepository(api))..load()),
-          ChangeNotifierProvider(create: (_) => OutfitsModel(HttpOutfitRepository(api))..load()),
-          ChangeNotifierProvider(create: (_) => ProfileModel(HttpProfileRepository(api))..load()),
+          ChangeNotifierProvider(create: (_) => WardrobeModel(CachedClothingRepository(HttpClothingRepository(api), cache, connection))..load()),
+          ChangeNotifierProvider(create: (_) => OutfitsModel(CachedOutfitRepository(HttpOutfitRepository(api), cache, connection))..load()),
+          ChangeNotifierProvider(create: (_) => ProfileModel(CachedProfileRepository(HttpProfileRepository(api), cache, connection))..load()),
         ],
         child: const MyApp(),
       ),

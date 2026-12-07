@@ -36,7 +36,7 @@ class ApiClient {
           .then(http.Response.fromStream).timeout(timeout);
       if (authenticated && response.statusCode == 401) {
         await sessionDied(token);
-        return const Err('Сессия истекла. Войдите снова');
+        return const Err('Сессия истекла. Войдите снова', kind: FailureKind.session);
       }
       // Запоздалый ответ прошлого аккаунта не попадает в новый сеанс.
       if (authenticated && token != await tokens.read()) {
@@ -44,17 +44,17 @@ class ApiClient {
       }
       // Слой 2: HTTP-ошибка — значение, а не исключение http.get.
       if (response.statusCode != expectedStatus) {
-        return Err(apiMessage(response, login: path == '/auth/login'));
+        return Err(apiMessage(response, login: path == '/auth/login'), kind: FailureKind.http);
       }
       // 204 не имеет JSON-тела: удаление не должно пытаться его разбирать.
       final data = response.statusCode == 204 ? null : jsonDecode(response.body);
       return Ok(decode(data));
     } on SocketException {
-      return const Err('Нет сети — проверьте подключение и адрес сервера');
+      return const Err('Нет сети — проверьте подключение и адрес сервера', kind: FailureKind.network);
     } on http.ClientException {
-      return const Err('Не удалось подключиться к серверу');
+      return const Err('Не удалось подключиться к серверу', kind: FailureKind.network);
     } on TimeoutException {
-      return const Err('Сервер не отвечает — повторите попытку');
+      return const Err('Сервер не отвечает — повторите попытку', kind: FailureKind.network);
     } on FormatException {
       return const Err('Ответ сервера не соответствует контракту');
     } on TypeError {

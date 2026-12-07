@@ -47,10 +47,11 @@ class _OutfitResultScreenState extends State<OutfitResultScreen> {
     final wardrobe = context.watch<WardrobeModel>();
     final outfit = widget.id == 0 ? model.current : model.byId(widget.id);
     final items = outfit?.resolveItems(wardrobe.items) ?? [];
-    final needsItems = outfit != null && outfit.items.any((item) => wardrobe.needsItem(item.id));
+    final neededIds = outfit?.items.map((item) => item.id).toList() ?? <int>[];
+    final needsItems = neededIds.any(wardrobe.needsItem);
     if (needsItems && !wardrobe.isLoading && wardrobe.error == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.read<WardrobeModel>().ensureItems(outfit!.items.map((item) => item.id));
+        if (mounted) context.read<WardrobeModel>().ensureItems(neededIds);
       });
     }
     return Scaffold(

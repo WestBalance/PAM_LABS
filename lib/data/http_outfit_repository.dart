@@ -19,7 +19,7 @@ class HttpOutfitRepository implements OutfitRepository {
           .map((item) => Outfit.fromJson(item as Map<String, dynamic>)).toList(),
       );
       switch (result) {
-        case Err(:final msg): return Err(msg);
+        case Err(:final msg, :final kind): return Err(msg, kind: kind);
         case Ok(:final value):
           all.addAll(value);
           if (value.length < 100) return Ok(all);

@@ -1,10 +1,11 @@
 name: style_match
-description: StyleMatch — гардероб и подбор образов, интеграция с локальным backend, этап L5.
+description: StyleMatch — гардероб и подбор образов, локальный backend и offline-кэш, этап L6.
 publish_to: 'none'
 version: 1.0.0+1
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:
+  path_provider: ^2.1.5
   http: ^1.4.0
   shared_preferences: ^2.5.3
   image_picker: ^1.1.2
